@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sky Ace: Danendra Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Press Start 2P', cursive;
+            touch-action: none; /* Mencegah scroll di HP */
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+        }
+
+        canvas {
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+            background: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%);
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* Efek Layar TV Jadul (CRT Effect) */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .hud-text {
+            color: #fff;
+            text-shadow: 2px 2px #000;
+            font-size: 16px; /* Diperbesar sedikit untuk HP */
+        }
+
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            text-align: center;
+            color: white;
+        }
+
+        .btn {
+            margin-top: 20px;
+            padding: 15px 30px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            background: #ffcc00;
+            border: 4px solid #fff;
+            cursor: pointer;
+            color: #000;
+            text-transform: uppercase;
+            animation: pulse 1s infinite;
+            pointer-events: auto; /* Agar tombol bisa diklik */
+        }
+
+        .blink {
+            animation: blinker 1s linear infinite;
+        }
+
+        @keyframes blinker {
+            50% { opacity: 0; }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .creator-credit {
+            margin-top: 30px;
+            font-size: 12px;
+            color: #0ff;
+            text-shadow: 0 0 5px #0ff;
+            line-height: 1.5;
+        }
+
+        /* Kontrol Mobile */
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            height: 150px;
+            z-index: 15;
+            display: none; /* Hidden on desktop by default check JS */
+            pointer-events: none;
+        }
+        
+        .mobile-hint {
+            position: absolute;
+            bottom: 50%;
+            width: 100%;
+            text-align: center;
+            color: rgba(255,255,255,0.5);
+            font-size: 10px;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container" class="crt">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <div class="flex justify-between w-full">
+            <div class="hud-text">SCORE: <span id="scoreDisplay">0</span></div>
+            <!-- Display hearts for lives -->
+            <div class="hud-text" style="color: #ff4444;">LIVES: <span id="livesDisplay">♥ ♥ ♥</span></div>
+        </div>
+        <div class="hud-text" style="font-size: 10px; opacity: 0.7;">DEV: Danendra Arka Reefa XI-C 10</div>
+    </div>
+
+    <div id="start-screen">
+        <h1 style="color: #ffcc00; text-shadow: 4px 4px #ff0000; font-size: 30px; margin-bottom: 10px;">SKY ACE</h1>
+        <h2 style="font-size: 14px; color: #fff;">MISSION: DEFEND THE SKIES</h2>
+        
+        <div class="creator-credit">
+            GAME CREATED BY:<br>
+            <span style="font-size: 14px; color: #fff; display:block; margin-top:5px;">Danendra Arka Reefa</span>
+            <span style="font-size: 12px; color: #aaa; display:block; margin-top:2px;">XI-C 10</span>
+        </div>
+
+        <button class="btn" id="startBtn">INSERT COIN / START</button>
+        
+        <p style="margin-top: 20px; font-size: 10px; color: #aaa;">
+            Desktop: WASD / Arrows to Move, SPACE to Shoot<br>
+            Mobile: Touch & Drag to Move (Auto-fire)
+        </p>
+    </div>
+
+    <div id="game-over-screen" style="display: none;">
+        <h1 style="color: red; font-size: 40px;">GAME OVER</h1>
+        <p class="hud-text">FINAL SCORE: <span id="finalScore">0</span></p>
+        <button class="btn" id="restartBtn">TRY AGAIN</button>
+        <div class="creator-credit">
+            Danendra Arka Reefa XI-C 10
+        </div>
+    </div>
+    
+    <div id="mobile-controls">
+        <div class="mobile-hint" id="mobileHint">TAP & DRAG TO FLY</div>
+    </div>
+</div>
+
+<script>
+    // --- Game Setup ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Set Canvas Size (Arcade Ratio 4:3 ideal, but full screen for immersive)
+    function resizeCanvas() {
+        // Use a fixed max width/height for classic arcade feel, but ensure it fits mobile screens
+        const aspectRatio = 4 / 3;
+        let newWidth = window.innerWidth * 0.9;
+        let newHeight = window.innerHeight * 0.9;
+
+        if (newWidth / newHeight > aspectRatio) {
+            newWidth = newHeight * aspectRatio;
+        } else {
+            newHeight = newWidth / aspectRatio;
+        }
+
+        // Clamp to a reasonable maximum for desktop/tablet
+        canvas.width = Math.min(newWidth, 800);
+        canvas.height = Math.min(newHeight, 600);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // --- Game State ---
+    let gameRunning = false;
+    let score = 0;
+    let lives = 3;
+    let frames = 0;
+    let gameSpeed = 2;
+    let difficultyMultiplier = 1;
+
+    // --- Inputs ---
+    const keys = {
+        ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+        w: false, s: false, a: false, d: false,
+        " ": false
+    };
+
+    // Mouse/Touch State
+    const touchInput = {
+        active: false,
+        x: 0,
+        y: 0
+    };
+
+    window.addEventListener('keydown', (e) => {
+        if(keys.hasOwnProperty(e.key)) keys[e.key] = true;
+        // Desktop fire control
+        if(e.key === " " && gameRunning && (frames - player.lastShot) >= player.shootDelay) {
+            player.shoot();
+            player.lastShot = frames;
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        if(keys.hasOwnProperty(e.key)) keys[e.key] = false;
+    });
+
+    // Touch Controls
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        // Check if the game is running before enabling controls
+        if (!gameRunning) return; 
+
+        touchInput.active = true;
+        const rect = canvas.getBoundingClientRect();
+        touchInput.x = e.touches[0].clientX - rect.left;
+        touchInput.y = e.touches[0].clientY - rect.top;
+        // Mobile auto-fire start
+        player.isAutoFiring = true;
+    }, {passive: false});
+
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!gameRunning) return;
+
+        const rect = canvas.getBoundingClientRect();
+        touchInput.x = e.touches[0].clientX - rect.left;
+        touchInput.y = e.touches[0].clientY - rect.top;
+    }, {passive: false});
+
+    canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        if (!gameRunning) return;
+
+        touchInput.active = false;
+        player.isAutoFiring = false;
+    });
+
+    // --- Audio System (Synthesizer) ---
+    // Using AudioContext to generate sounds without external files
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const audioCtx = new AudioContext();
+
+    function playSound(type) {
+        // Check if the context is ready to play
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(e => console.error("Could not resume AudioContext:", e));
+        
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'shoot') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(880, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.1);
+            gainNode.gain.setValueAtTime(0.1, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } else if (type === 'explosion') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(100, now);
+            osc.frequency.exponentialRampToValueAtTime(0.01, now + 0.3);
+            gainNode.gain.setValueAtTime(0.2, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        } else if (type === 'powerup') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(600, now);
+            osc.frequency.linearRampToValueAtTime(1200, now + 0.1);
+            gainNode.gain.setValueAtTime(0.1, now);
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        }
+    }
+
+    // --- Game Objects ---
+
+    class Player {
+        constructor() {
+            this.width = 60;
+            this.height = 30;
+            this.x = 50;
+            this.y = canvas.height / 2;
+            this.speed = 5;
+            this.color = '#708090'; // SlateGrey base
+            this.bullets = [];
+            this.lastShot = 0;
+            this.shootDelay = 15; // Frames between shots
+            this.isAutoFiring = false;
+            this.invincible = false;
+            this.opacity = 1;
+        }
+
+        update() {
+            // Keyboard Movement
+            if (keys.ArrowUp || keys.w) this.y -= this.speed;
+            if (keys.ArrowDown || keys.s) this.y += this.speed;
+            if (keys.ArrowLeft || keys.a) this.x -= this.speed;
+            if (keys.ArrowRight || keys.d) this.x += this.speed;
+
+            // Touch Movement (Follow finger with lag for smoothness)
+            if (touchInput.active) {
+                // Determine target coordinates (move ship above the finger)
+                const targetX = touchInput.x - this.width / 2; 
+                const targetY = touchInput.y - this.height / 2 - 40; 
+                
+                // Smooth interpolation (lag)
+                const dx = targetX - this.x;
+                const dy = targetY - this.y;
+                this.x += dx * 0.15; // Increased factor for more responsive feel
+                this.y += dy * 0.15;
+
+                // Auto-fire check for mobile/touch
+                if(this.isAutoFiring && (frames - this.lastShot) >= this.shootDelay) {
+                    this.shoot();
+                    this.lastShot = frames;
+                }
+            }
+
+            // Boundaries
+            if (this.x < 0) this.x = 0;
+            if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+            if (this.y < 0) this.y = 0;
+            if (this.y + this.height > canvas.height) this.y = canvas.height - this.height;
+
+            // Manage Bullets (Filter out deleted bullets)
+            this.bullets.forEach(bullet => bullet.update());
+            this.bullets = this.bullets.filter(bullet => !bullet.markedForDeletion);
+
+            // Blink if invincible
+            if (this.invincible) {
+                this.opacity = frames % 10 < 5 ? 0.3 : 1;
+            } else {
+                this.opacity = 1;
+            }
+        }
+
+        draw() {
+            ctx.save();
+            ctx.globalAlpha = this.opacity;
+            // Center the drawing point
+            ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+
+            // Draw Jet (Side view perspective)
+            
+            // Afterburner flame (draw behind the ship)
+            ctx.fillStyle = `rgba(255, ${Math.floor(Math.random()*150 + 100)}, 0, 0.8)`;
+            ctx.beginPath();
+            ctx.moveTo(-this.width/2, 5);
+            ctx.lineTo(-this.width/2 - 10 - Math.random()*10, 8);
+            ctx.lineTo(-this.width/2, -5);
+            ctx.fill();
+
+            // Main Body (Wing)
+            ctx.fillStyle = '#78909c'; // Blue Grey
+            ctx.beginPath();
+            ctx.moveTo(-this.width/2, -5);
+            ctx.lineTo(this.width/2, 0); // Nose
+            ctx.lineTo(-this.width/2, 5);
+            ctx.lineTo(-this.width/2, -5);
+            ctx.fill();
+
+            // Wing Flare (for top-down look)
+            ctx.fillStyle = '#546e7a'; // Darker Grey
+            ctx.beginPath();
+            ctx.moveTo(10, 0);
+            ctx.lineTo(-10, -15); // Top Wing tip
+            ctx.lineTo(-20, 0);
+            ctx.lineTo(10, 0);
+            ctx.fill();
+
+            // Cockpit
+            ctx.fillStyle = '#aed6f1'; // Light Blue glass
+            ctx.beginPath();
+            ctx.ellipse(10, 0, 8, 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Red stripe (Decal)
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(-20, -1, 10, 2);
+
+
+            ctx.restore();
+
+            // Draw bullets
+            this.bullets.forEach(bullet => bullet.draw());
+        }
+
+        shoot() {
+            // Adjust position based on center translation
+            this.bullets.push(new Bullet(this.x + this.width, this.y + this.height/2));
+            playSound('shoot');
+            this.lastShot = frames;
+        }
+        
+        hit() {
+            if(this.invincible) return;
+            lives--;
+            updateHUD();
+            playSound('explosion');
+            // Explode from the center of the ship
+            createExplosion(this.x + this.width/2, this.y + this.height/2, 50, '#ff0000');
+            
+            if(lives <= 0) {
+                gameOver();
+            } else {
+                this.invincible = true;
+                // Set invincibility timer for 2 seconds (120 frames at 60fps)
+                setTimeout(() => this.invincible = false, 2000); 
+                // Reset position safely
+                this.x = 50;
+                this.y = canvas.height/2;
+            }
+        }
+    }
+
+    class Bullet {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            this.speed = 10;
+            this.width = 15;
+            this.height = 4;
+            this.markedForDeletion = false;
+        }
+        update() {
+            this.x += this.speed;
+            if (this.x > canvas.width) this.markedForDeletion = true;
+        }
+        draw() {
+            ctx.fillStyle = '#ffff00'; // Yellow laser
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#ffaa00';
+            ctx.fillRect(this.x, this.y - this.height/2, this.width, this.height);
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    class Enemy {
+        constructor() {
+            this.width = 40;
+            this.height = 25;
+            this.x = canvas.width;
+            this.y = Math.random() * (canvas.height - this.height);
+            this.speed = (Math.random() * 2 + 2) + (difficultyMultiplier * 0.5);
+            this.color = '#d32f2f'; // Red enemy
+            this.markedForDeletion = false;
+            // Sine wave movement for some enemies
+            this.angle = Math.random() * Math.PI * 2;
+            this.angleSpeed = Math.random() * 0.05 + 0.01;
+            this.amplitude = Math.random() * 50 + 20;
+            this.initialY = this.y;
+        }
+
+        update() {
+            this.x -= this.speed;
+            
+            // Sine wave movement
+            this.y = this.initialY + Math.sin(this.angle) * this.amplitude;
+            this.angle += this.angleSpeed;
+            
+
+            if (this.x + this.width < 0) this.markedForDeletion = true;
+        }
+
+        draw() {
+            ctx.fillStyle = this.color;
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            
+            // Simple Enemy Ship Shape (pointing left)
+            ctx.beginPath();
+            ctx.moveTo(this.width, 12); // Tail
+            ctx.lineTo(0, 0); // Nose tip
+            ctx.lineTo(0, 25); // Bottom wing tip
+            ctx.closePath();
+            ctx.fill();
+            
+            // Red body
+            ctx.fillStyle = '#ff4444'; 
+            ctx.beginPath();
+            ctx.moveTo(this.width, 12);
+            ctx.lineTo(15, 12);
+            ctx.lineTo(0, 15);
+            ctx.lineTo(15, 12);
+            ctx.fill();
+
+            // Engine glow (at the back/right)
+            ctx.fillStyle = 'orange';
+            ctx.beginPath();
+            ctx.arc(this.width + 5, 12, 3, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    class Cloud {
+        constructor() {
+            this.x = canvas.width;
+            this.y = Math.random() * canvas.height;
+            this.speed = Math.random() * 1 + 0.5;
+            this.scale = Math.random() * 0.5 + 0.5;
+            this.markedForDeletion = false;
+        }
+        update() {
+            this.x -= this.speed;
+            if (this.x + 100 < 0) this.markedForDeletion = true;
+        }
+        draw() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 30 * this.scale, 0, Math.PI * 2);
+            ctx.arc(this.x + 25 * this.scale, this.y - 10 * this.scale, 35 * this.scale, 0, Math.PI * 2);
+            ctx.arc(this.x + 50 * this.scale, this.y, 30 * this.scale, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.size = Math.random() * 5 + 2;
+            // Spread particles outward
+            this.speedX = Math.random() * 8 - 4;
+            this.speedY = Math.random() * 8 - 4;
+            this.color = color;
+            this.life = 100; // frames
+            this.markedForDeletion = false;
+        }
+        update() {
+            this.x += this.speedX;
+            this.y += this.speedY;
+            this.life -= 4; // Faster fade
+            if (this.life <= 0) this.markedForDeletion = true;
+        }
+        draw() {
+            ctx.globalAlpha = this.life / 100;
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x, this.y, this.size, this.size);
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    // --- Global Variables ---
+    let player;
+    let enemies = [];
+    let clouds = [];
+    let particles = [];
+    let enemyTimer = 0;
+    let cloudTimer = 0;
+
+    // --- Core Functions ---
+
+    function startNewGame() {
+        player = new Player();
+        enemies = [];
+        clouds = [];
+        particles = [];
+        score = 0;
+        lives = 3;
+        gameSpeed = 2;
+        difficultyMultiplier = 1;
+        frames = 0;
+        updateHUD();
+        gameRunning = true;
+        
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-over-screen').style.display = 'none';
+        
+        // Show mobile controls hint if on a small screen
+        if(isMobile()) {
+             document.getElementById('mobile-controls').style.display = 'block';
+        }
+
+        // Only start the animation loop if it's not already running
+        if(window.gameLoopFrame === undefined) {
+             animate();
+        }
+    }
+
+    function gameOver() {
+        gameRunning = false;
+        document.getElementById('finalScore').innerText = score;
+        document.getElementById('game-over-screen').style.display = 'flex';
+        document.getElementById('mobile-controls').style.display = 'none';
+    }
+
+    function isMobile() {
+        return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 800;
+    }
+
+    function updateHUD() {
+        document.getElementById('scoreDisplay').innerText = score;
+        // Display lives as hearts
+        document.getElementById('livesDisplay').innerHTML = "♥".repeat(lives);
+    }
+
+    function createExplosion(x, y, count, color) {
+        for(let i=0; i<count; i++){
+            particles.push(new Particle(x, y, color));
+        }
+    }
+
+    function checkCollisions() {
+        enemies.forEach((enemy, eIndex) => {
+            // Bullet vs Enemy
+            player.bullets.forEach((bullet, bIndex) => {
+                if (
+                    bullet.x < enemy.x + enemy.width &&
+                    bullet.x + bullet.width > enemy.x &&
+                    bullet.y < enemy.y + enemy.height &&
+                    bullet.y + bullet.height > enemy.y
+                ) {
+                    // Hit!
+                    enemy.markedForDeletion = true;
+                    bullet.markedForDeletion = true;
+                    createExplosion(enemy.x + enemy.width/2, enemy.y + enemy.height/2, 15, '#ffa500');
+                    playSound('explosion');
+                    score += 100;
+                    updateHUD();
+                }
+            });
+
+            // Enemy vs Player
+            if (
+                !player.invincible &&
+                player.x + player.width/2 > enemy.x &&
+                player.x + player.width/2 < enemy.x + enemy.width &&
+                player.y + player.height/2 > enemy.y &&
+                player.y + player.height/2 < enemy.y + enemy.height
+            ) {
+                enemy.markedForDeletion = true;
+                player.hit();
+            }
+        });
+    }
+
+    // --- Main Game Loop ---
+    function animate() {
+        if (!gameRunning) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        frames++;
+        
+        // 1. Generate Clouds and handle cleanup
+        cloudTimer++;
+        if (cloudTimer % 80 === 0) {
+            clouds.push(new Cloud());
+            cloudTimer = 0;
+        }
+        clouds.forEach(cloud => {
+            cloud.update();
+            cloud.draw();
+        });
+        clouds = clouds.filter(cloud => !cloud.markedForDeletion);
+
+        // 2. Generate Enemies (Difficulty Scaling) and handle cleanup
+        enemyTimer++;
+        // Spawn rate decreases over time (faster spawning)
+        let spawnRate = Math.max(40, 150 - frames / 30); 
+        // Increase difficulty multiplier slowly
+        difficultyMultiplier = 1 + frames / 6000; 
+
+        if (enemyTimer % Math.floor(spawnRate) === 0) {
+            enemies.push(new Enemy());
+            enemyTimer = 0;
+        }
+        enemies.forEach(enemy => {
+            enemy.update();
+            enemy.draw();
+        });
+        enemies = enemies.filter(enemy => !enemy.markedForDeletion);
+        
+        // 3. Player Update and Draw
+        player.update();
+        player.draw();
+
+        // 4. Collisions
+        checkCollisions();
+
+        // 5. Particles (Explosions) and cleanup
+        particles.forEach(particle => {
+            particle.update();
+            particle.draw();
+        });
+        particles = particles.filter(particle => !particle.markedForDeletion);
+        
+        // 6. Score update (small score for survival)
+        if (frames % 60 === 0) {
+            score += 10;
+            updateHUD();
+        }
+
+        window.gameLoopFrame = requestAnimationFrame(animate);
+    }
+
+    // --- Event Listeners for UI ---
+    document.getElementById('startBtn').addEventListener('click', () => {
+        // Ensure audio context is unlocked on user interaction
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        startNewGame();
+    });
+    document.getElementById('restartBtn').addEventListener('click', () => {
+        startNewGame();
+    });
+
+    // Start game on window load for immediate access to UI elements
+    window.onload = function() {
+        updateHUD();
+        // If the device is detected as mobile, prompt for touch interaction to unlock audio
+        if (isMobile()) {
+            document.getElementById('start-screen').querySelector('p').innerHTML = "Mobile: Touch & Drag to Move (Auto-fire)<br><span style='color:#ff0000;'>Tap to unlock sound!</span>";
+        }
+    };
+</script>
+</body>
+</html>
